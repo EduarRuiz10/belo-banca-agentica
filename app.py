@@ -37,6 +37,11 @@ if "ultima_explicacion" not in st.session_state:
 with st.sidebar:
     st.header("🔑 Conexión IA")
     gemini_api_key = st.text_input("Gemini API Key", type="password", help="Obtén una gratis en Google AI Studio")
+    modelo_gemini = st.text_input(
+        "Modelo Gemini",
+        value="gemini-3.8-flash",
+        help="Si este modelo no está disponible para tu cuenta, el agente prueba automáticamente otros modelos Flash vigentes.",
+    )
 
     st.divider()
     st.header("🛡️ Reglas y Límites por Actividad")
@@ -153,6 +158,7 @@ with col_agente:
                     destinatarios_conocidos=st.session_state.destinatarios_conocidos,
                     cola_aprobaciones=st.session_state.cola_aprobaciones,
                     historial_auditoria=st.session_state.historial_auditoria,
+                    modelo=modelo_gemini,
                 )
                 st.session_state.ultima_explicacion = explicacion
                 st.session_state.ultima_traza = traza

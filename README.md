@@ -4,7 +4,7 @@ Prototipo funcional de **Banca Agéntica** para freelancers en Latinoamérica co
 
 ## Tesis de Diseño: "El LLM propone, el código decide"
 Un límite financiero que vive únicamente en un *prompt* no es un límite real (es vulnerable a alucinaciones o *prompt injection*). Este sistema separa el razonamiento de la ejecución:
-1. **El Agente (Gemini 2.5 Flash)** verifica paso a paso los saldos, la tasa real de Belo ([`https://api.belo.app/public/price`](https://api.belo.app/public/price)) y las reglas del usuario antes de proponer cualquier movimiento.
+1. **El Agente (Gemini Flash, modelo configurable)** verifica paso a paso los saldos, la tasa real de Belo ([`https://api.belo.app/public/price`](https://api.belo.app/public/price)) y las reglas del usuario antes de proponer cualquier movimiento.
 2. **El Motor de Reglas Determinístico (`PolicyEngine`)** audita en código cada propuesta y emite uno de tres veredictos:
    - **`auto`**: Cumple todas las reglas y está debajo del umbral automático.
    - **`aprobar`**: Cumple las reglas duras, pero supera el umbral automático, es un destinatario nuevo o el usuario activó la aprobación obligatoria en cada paso.

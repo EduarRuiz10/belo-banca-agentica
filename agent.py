@@ -2,8 +2,12 @@ from decimal import Decimal
 import uuid
 from google import genai
 from google.genai import types
+from google.genai import errors as genai_errors
 from belo_adapter import BeloAdapter
 from policy_engine import PolicyEngine
+
+# Modelos Gemini en orden de preferencia: si uno no está disponible para la cuenta, se prueba el siguiente.
+MODELOS_GEMINI = ["gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.6-flash", "gemini-3.5-flash"]
 
 SYSTEM_PROMPT = """
 Eres un agente de Banca Agéntica construido sobre Belo y Twin Stablecoins (COLt en Arbitrum).
@@ -31,6 +35,7 @@ def ejecutar_agente(
     destinatarios_conocidos: list[str],
     cola_aprobaciones: list[dict],
     historial_auditoria: list[dict],
+    modelo: str | None = None,
 ) -> tuple[str, list[dict]]:
     """Ejecuta el ciclo agéntico paso a paso y devuelve (explicacion_final, traza_pasos)."""
     adapter = BeloAdapter(estado_billetera)
@@ -154,7 +159,7 @@ def ejecutar_agente(
 
     if not api_key:
         return (
-            "⚠️ Ingresa tu **GEMINI_API_KEY** en el panel lateral para activar el razonamiento de Gemini 2.5 Flash.",
+            "⚠️ Ingresa tu **GEMINI_API_KEY** en el panel lateral para activar el razonamiento de Gemini.",
             traza_pasos,
         )
 
@@ -174,12 +179,31 @@ def ejecutar_agente(
 
     mensajes = [types.Content(role="user", parts=[types.Part.from_text(text=instruccion_usuario)])]
 
-    for _ in range(10):
-        response = client.models.generate_content(
-            model="gemini-2.5-flash",
-            contents=mensajes,
-            config=config,
+    candidatos = [modelo.strip()] if modelo and modelo.strip() else []
+    candidatos += [m for m in MODELOS_GEMINI if m not in candidatos]
+    modelo_activo = None
+
+    def generar(contenidos):
+        nonlocal modelo_activo
+        if modelo_activo:
+            return client.models.generate_content(model=modelo_activo, contents=contenidos, config=config)
+        ultimo_error = None
+        for nombre in candidatos:
+            try:
+                resp = client.models.generate_content(model=nombre, contents=contenidos, config=config)
+                modelo_activo = nombre
+                return resp
+            except genai_errors.ClientError as e:
+                if getattr(e, "code", None) != 404:
+                    raise
+                ultimo_error = e
+        raise RuntimeError(
+            f"Ningún modelo de Gemini está disponible para tu cuenta ({', '.join(candidatos)}). "
+            f"Escribe otro nombre de modelo en el panel lateral. Detalle: {ultimo_error}"
         )
+
+    for _ in range(10):
+        response = generar(mensajes)
 
         if not response.function_calls:
             return response.text or "Proceso finalizado.", traza_pasos
